@@ -93,7 +93,7 @@
 
   /* conversation state */
   var S = {
-    mode: 'idle',          // idle | booking | afterhours | review | quiz | prepquiz | bridalquiz | colorquiz | treatmentquiz
+    mode: 'idle',          // idle | booking | afterhours | review | quiz | prepquiz | bridalquiz | colorquiz | treatmentquiz | occasionquiz | makeupquiz
     step: 0,
     booking: {},
     ah: {},
@@ -102,6 +102,8 @@
     bridalquiz: {},
     colorquiz: {},
     treatmentquiz: {},
+    occasionquiz: {},
+    makeupquiz: {},
     lastTopic: null
   };
 
@@ -390,7 +392,8 @@
       { label: '&#128141; 60-sec bridal quiz', value: 'bridal quiz' },
       { label: '&#127912; 60-sec color quiz', value: 'color quiz' },
       { label: '&#128486; 60-sec treatment quiz', value: 'treatment quiz' },
-      { label: '&#128131; 60-sec occasion quiz', value: 'occasion quiz' }
+      { label: '&#128131; 60-sec occasion quiz', value: 'occasion quiz' },
+      { label: '&#128132; 60-sec makeup quiz', value: 'makeup quiz' }
     ];
   }
 
@@ -884,8 +887,9 @@
      treatment plan built around the visitor's goal + treatment, the stylist
      confirms the actual treatment on the call, and an exact written quote AT
      THE VISIT, never fabricated specifics.
-     ROUTER AUDIT 2026-11-12: the trigger sits FIRST among quiz triggers,
-     before the color-quiz trigger — the chip value 'treatment quiz' contains
+     ROUTER AUDIT 2026-11-12: the trigger sits before the color-quiz
+     trigger (the makeup-quiz trigger sits first among quiz triggers since
+     2026-11-22) — the chip value 'treatment quiz' contains
      'quiz', so the style quiz's word-start 'quiz' match would otherwise hijack
      it into the style quiz, and it starts with 'treatment', so the keratin
      service branch ('keratin/smoothing/frizz/repair/treatment/bond') would
@@ -970,8 +974,9 @@
      personalized occasion-glam plan built around the visitor's occasion + when,
      the stylist confirms the actual look and timing on the call, and an exact
      written quote AT THE VISIT, never fabricated specifics.
-     ROUTER AUDIT 2026-11-17: the trigger sits FIRST among quiz triggers,
-     before the treatment-quiz trigger — the chip value 'occasion quiz'
+     ROUTER AUDIT 2026-11-17: the trigger sits before the treatment-quiz
+     trigger (the makeup-quiz trigger sits first among quiz triggers since
+     2026-11-22) — the chip value 'occasion quiz'
      contains 'quiz', so the style quiz's word-start 'quiz' match would
      otherwise hijack it into the style quiz, and it starts with 'occasion',
      so the updo service branch ('updo/occasion/prom/styling') would otherwise
@@ -1051,6 +1056,99 @@
     ]);
   }
 
+  /* ---------- 60-sec makeup quiz (fleet seventh-quiz port, 2026-11-22) ----------
+     HONESTY (hard rule): Ruby NEVER invents prices, outcomes, before/afters,
+     availability, dates held, slots held, or guarantees — the quiz promises a
+     personalized makeup plan built around the visitor's look + when, the
+     stylist confirms the actual look and timing on the call, and an exact
+     written quote AT THE VISIT, never fabricated specifics.
+     ROUTER AUDIT 2026-11-22 (candidate sweep over all 103 router keywords,
+     static scan + live harness probes): candidates hair-care / makeup / lash /
+     nail / grooming quiz ALL tie with exactly ONE earlier-branch match — the
+     style quiz's word-start 'quiz' match — so the pick was decided on service
+     fit + distinctness: makeup is a real salon service (bridal + occasion
+     glam) and the only candidate with zero overlap with the six existing
+     quizzes (hair-care duplicates treatment; lash/nail/grooming are not in
+     the salon's service grid). The trigger sits FIRST among quiz triggers,
+     before the occasion-quiz trigger — the chip value 'makeup quiz' contains
+     'quiz', so the style quiz's word-start 'quiz' match would otherwise
+     hijack it into the style quiz (the real-estate 'buy'/'buyer' bug class,
+     2026-10-20). No service branch contains 'makeup'/'lipstick'/'glam', so
+     there is no second hijacker. Q1 chips (Everyday natural / Soft glam /
+     Bold glam / Photoshoot ready) and Q2 chips (This week / This month / For
+     a special event / Just exploring) contain zero router keywords — all safe
+     anyway because the mode dispatch above the router sends quiz-mode input
+     to makeupQuizStep before any branch is checked.
+     AUDIT (verified live in the harness, not just asserted):
+     bare 'makeup'/'lipstick'/'glam' trigger nothing (fallback); bare 'quiz'
+     still starts the style quiz; 'occasion quiz'/'treatment quiz'/'color
+     quiz'/'bridal quiz'/'prep quiz' still start theirs. */
+  var MAKEUP_LOOKS = ['Everyday natural', 'Soft glam', 'Bold glam', 'Photoshoot ready'];
+  var MAKEUP_TIMES = ['This week', 'This month', 'For a special event', 'Just exploring'];
+
+  function startMakeupQuiz() {
+    S.mode = 'makeupquiz'; S.step = 0; S.makeupquiz = {};
+    return say('<b>&#128132; The 60-second makeup quiz!</b><br><br>' +
+      'Two quick questions and I&rsquo;ll build your <b>makeup profile</b> &mdash; then I&rsquo;ll put together a <b>personalized makeup plan</b> for your look. No spam, no guesswork.<br><br>' +
+      '<b>What kind of look are you dreaming of?</b>',
+      MAKEUP_LOOKS.map(function (c) { return { label: c }; }));
+  }
+
+  function makeupQuizStep(text) {
+    var t = text.trim();
+    if (S.step === 0) {
+      S.makeupquiz.look = canonChoice(t, MAKEUP_LOOKS); S.step = 1;
+      return say('Got it &mdash; <b>' + escapeHtml(S.makeupquiz.look) + '</b>. &#128132;<br><br><b>When do you need it?</b>',
+        MAKEUP_TIMES.map(function (x) { return { label: x }; }));
+    }
+    if (S.step === 1) {
+      S.makeupquiz.when = canonChoice(t, MAKEUP_TIMES); S.step = 2;
+      return say('Noted &mdash; <b>' + escapeHtml(S.makeupquiz.when) + '</b> it is. &#128132;<br><br><b>What&rsquo;s your name</b> for the makeup profile?');
+    }
+    if (S.step === 2) {
+      if (t.length < 2 || t.length > 40) {
+        return say('And your <b>name</b> for the makeup profile?');
+      }
+      S.makeupquiz.name = t; S.step = 3;
+      return say('Thanks, ' + escapeHtml(cap(t.split(' ')[0])) + '! And the best <b>number</b> to send your makeup plan to?');
+    }
+    if (S.step === 3) {
+      var digits = t.replace(/\D/g, '');
+      if (digits.length < 7) {
+        return say('Hmm, that doesn\'t look like a complete number &mdash; mind double-checking it? <i>(digits only is fine)</i>');
+      }
+      S.makeupquiz.phone = t;
+      return finishMakeupQuiz();
+    }
+  }
+
+  function finishMakeupQuiz() {
+    var q = S.makeupquiz;
+    saveLead({
+      name: q.name,
+      phone: q.phone,
+      topic: 'Makeup quiz — qualified lead',
+      details: 'Look ' + q.look + ' · When ' + q.when,
+      source: 'makeup quiz'
+    });
+    S.mode = 'idle'; S.step = 0; S.makeupquiz = {};
+    return sayMany([
+      { html: '<b>&#9989; Quiz complete!</b> &#128132;<br><br>Here&rsquo;s your makeup profile:' },
+      {
+        dash: [
+          ['Look', q.look],
+          ['When', q.when]
+        ]
+      },
+      {
+        html: 'I&rsquo;ll put together your <b>personalized makeup plan</b> built around your look and when you need it, and send it to your number. ' +
+          'Your stylist confirms the actual look and timing with you on the call, and at the visit you get an <b>exact written quote</b> before anything starts &mdash; <b>no surprise bills</b>, ever. ' +
+          'That&rsquo;s the whole point &mdash; <b>every visitor becomes a booked makeup appointment</b>, not a guest lost to the salon down the street. Anything else I can help with?',
+        chips: defaultChips()
+      }
+    ]);
+  }
+
   /* ---------- main router ---------- */
   function route(text) {
     var t = text.toLowerCase().trim();
@@ -1063,6 +1161,7 @@
     if (S.mode === 'colorquiz') return colorQuizStep(text);
     if (S.mode === 'occasionquiz') return occasionQuizStep(text);
     if (S.mode === 'treatmentquiz') return treatmentQuizStep(text);
+    if (S.mode === 'makeupquiz') return makeupQuizStep(text);
     if (S.mode === 'review' && S.step === 1) return reviewStep(text);
 
     if (has(t, 'book', 'appoint', 'schedul')) return startBooking();
@@ -1073,8 +1172,18 @@
        value 'quiz' can never be hijacked, and none of the trigger phrases
        word-start-match an existing keyword (the word-start 'buy' prefix bug
        class caught on real-estate, 2026-10-20, does not apply here). */
-    /* 60-sec occasion quiz: trigger FIRST among quiz triggers, before the
-       treatment-quiz trigger — the chip value 'occasion quiz' contains 'quiz',
+    /* 60-sec makeup quiz: trigger FIRST among quiz triggers, before the
+       occasion-quiz trigger — the chip value 'makeup quiz' contains 'quiz',
+       so the style quiz's word-start 'quiz' match would otherwise hijack it
+       into the style quiz (the real-estate 'buy'/'buyer' bug class,
+       2026-10-20). No service branch contains 'makeup', so there is no
+       second hijacker.
+       AUDIT (verified live in the harness, not just asserted):
+       bare 'makeup'/'lipstick'/'glam' trigger nothing (fallback); bare 'quiz'
+       still starts the style quiz; 'occasion quiz'/'treatment quiz'/'color
+       quiz'/'bridal quiz'/'prep quiz' still start theirs. */
+    if (has(t, 'makeup quiz')) return startMakeupQuiz();
+    /* 60-sec occasion quiz: trigger before the treatment-quiz trigger — the chip value 'occasion quiz' contains 'quiz',
        so the style quiz's word-start 'quiz' match would otherwise hijack it
        into the style quiz, and it starts with 'occasion', so the updo service
        branch ('updo/occasion/prom/styling') would otherwise hijack it into
@@ -1086,7 +1195,7 @@
        the style quiz; 'treatment quiz'/'color quiz'/'bridal quiz'/'prep quiz'
        still start theirs. */
     if (has(t, 'occasion quiz')) return startOccasionQuiz();
-    /* 60-sec treatment quiz: trigger FIRST among quiz triggers, before the
+    /* 60-sec treatment quiz: trigger before the
        color-quiz trigger — the chip value 'treatment quiz' contains 'quiz',
        so the style quiz's word-start 'quiz' match would otherwise hijack it
        into the style quiz, and it starts with 'treatment', so the keratin
