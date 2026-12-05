@@ -93,7 +93,7 @@
 
   /* conversation state */
   var S = {
-    mode: 'idle',          // idle | booking | afterhours | review | quiz | prepquiz | bridalquiz | colorquiz | treatmentquiz | occasionquiz | makeupquiz
+    mode: 'idle',          // idle | booking | afterhours | review | quiz | prepquiz | bridalquiz | colorquiz | treatmentquiz | occasionquiz | makeupquiz | lashquiz
     step: 0,
     booking: {},
     ah: {},
@@ -104,6 +104,7 @@
     treatmentquiz: {},
     occasionquiz: {},
     makeupquiz: {},
+    lashquiz: {},
     lastTopic: null
   };
 
@@ -393,7 +394,8 @@
       { label: '&#127912; 60-sec color quiz', value: 'color quiz' },
       { label: '&#128486; 60-sec treatment quiz', value: 'treatment quiz' },
       { label: '&#128131; 60-sec occasion quiz', value: 'occasion quiz' },
-      { label: '&#128132; 60-sec makeup quiz', value: 'makeup quiz' }
+      { label: '&#128132; 60-sec makeup quiz', value: 'makeup quiz' },
+      { label: '&#128065; 60-sec lash quiz', value: 'lash quiz' }
     ];
   }
 
@@ -888,8 +890,8 @@
      confirms the actual treatment on the call, and an exact written quote AT
      THE VISIT, never fabricated specifics.
      ROUTER AUDIT 2026-11-12: the trigger sits before the color-quiz
-     trigger (the makeup-quiz trigger sits first among quiz triggers since
-     2026-11-22) — the chip value 'treatment quiz' contains
+     trigger (the lash-quiz trigger sits first among quiz triggers since
+     2026-12-05) — the chip value 'treatment quiz' contains
      'quiz', so the style quiz's word-start 'quiz' match would otherwise hijack
      it into the style quiz, and it starts with 'treatment', so the keratin
      service branch ('keratin/smoothing/frizz/repair/treatment/bond') would
@@ -975,8 +977,8 @@
      the stylist confirms the actual look and timing on the call, and an exact
      written quote AT THE VISIT, never fabricated specifics.
      ROUTER AUDIT 2026-11-17: the trigger sits before the treatment-quiz
-     trigger (the makeup-quiz trigger sits first among quiz triggers since
-     2026-11-22) — the chip value 'occasion quiz'
+     trigger (the lash-quiz trigger sits first among quiz triggers since
+     2026-12-05) — the chip value 'occasion quiz'
      contains 'quiz', so the style quiz's word-start 'quiz' match would
      otherwise hijack it into the style quiz, and it starts with 'occasion',
      so the updo service branch ('updo/occasion/prom/styling') would otherwise
@@ -1069,8 +1071,9 @@
      fit + distinctness: makeup is a real salon service (bridal + occasion
      glam) and the only candidate with zero overlap with the six existing
      quizzes (hair-care duplicates treatment; lash/nail/grooming are not in
-     the salon's service grid). The trigger sits FIRST among quiz triggers,
-     before the occasion-quiz trigger — the chip value 'makeup quiz' contains
+     the salon's service grid). The trigger sits second among quiz triggers
+     (the lash-quiz trigger sits first since 2026-12-05), before the
+     occasion-quiz trigger — the chip value 'makeup quiz' contains
      'quiz', so the style quiz's word-start 'quiz' match would otherwise
      hijack it into the style quiz (the real-estate 'buy'/'buyer' bug class,
      2026-10-20). No service branch contains 'makeup'/'lipstick'/'glam', so
@@ -1149,6 +1152,102 @@
     ]);
   }
 
+  /* ---------- 60-sec lash quiz (fleet eighth-quiz port, 2026-12-05) ----------
+     HONESTY (hard rule): Ruby NEVER invents prices, outcomes, before/afters,
+     availability, dates held, slots held, or guarantees — the quiz promises a
+     personalized lash plan built around the visitor's style + when, the
+     stylist confirms the actual look and timing on the call, and an exact
+     written quote AT THE VISIT, never fabricated specifics.
+     ROUTER AUDIT 2026-12-05 (candidate sweep over all 101 router keywords,
+     static scan + live harness probes): candidates lash / nail / grooming
+     quiz ALL tie with exactly ONE earlier-branch match — the style quiz's
+     word-start 'quiz' match — so the pick was decided on service fit +
+     distinctness: lash extensions are a real salon service tightly paired
+     with the salon's bridal + occasion glam (brides and occasion guests get
+     lashes); nail is a separate service category not in the salon's service
+     grid, and grooming is vague for a women's hair salon (brows/waxing scope
+     undefined, overlaps hair-care/treatment conceptually). The trigger sits
+     FIRST among quiz triggers, before the makeup-quiz trigger — the chip
+     value 'lash quiz' contains 'quiz', so the style quiz's word-start
+     'quiz' match would otherwise hijack it into the style quiz (the
+     real-estate 'buy'/'buyer' bug class, 2026-10-20). No service branch
+     contains 'lash'/'lashes'/'extensions', so there is no second hijacker.
+     Q1 chips (Classic / Hybrid / Volume / Mega volume) and Q2 chips (This
+     week / This month / For a special event / Just exploring) contain zero
+     router keywords — all safe anyway because the mode dispatch above the
+     router sends quiz-mode input to lashQuizStep before any branch is
+     checked.
+     AUDIT (verified live in the harness, not just asserted):
+     bare 'lash'/'lashes'/'extensions' trigger nothing (fallback); bare
+     'quiz' still starts the style quiz; 'makeup quiz'/'occasion quiz'/
+     'treatment quiz'/'color quiz'/'bridal quiz'/'prep quiz' still start
+     theirs. */
+  var LASH_STYLES = ['Classic', 'Hybrid', 'Volume', 'Mega volume'];
+  var LASH_TIMES = ['This week', 'This month', 'For a special event', 'Just exploring'];
+
+  function startLashQuiz() {
+    S.mode = 'lashquiz'; S.step = 0; S.lashquiz = {};
+    return say('<b>&#128065; The 60-second lash quiz!</b><br><br>' +
+      'Two quick questions and I&rsquo;ll build your <b>lash profile</b> &mdash; then I&rsquo;ll put together a <b>personalized lash plan</b> for your look. No spam, no guesswork.<br><br>' +
+      '<b>What lash style are you dreaming of?</b>',
+      LASH_STYLES.map(function (c) { return { label: c }; }));
+  }
+
+  function lashQuizStep(text) {
+    var t = text.trim();
+    if (S.step === 0) {
+      S.lashquiz.style = canonChoice(t, LASH_STYLES); S.step = 1;
+      return say('Got it &mdash; <b>' + escapeHtml(S.lashquiz.style) + '</b>. &#128065;<br><br><b>When do you need them?</b>',
+        LASH_TIMES.map(function (x) { return { label: x }; }));
+    }
+    if (S.step === 1) {
+      S.lashquiz.when = canonChoice(t, LASH_TIMES); S.step = 2;
+      return say('Noted &mdash; <b>' + escapeHtml(S.lashquiz.when) + '</b> it is. &#128065;<br><br><b>What&rsquo;s your name</b> for the lash profile?');
+    }
+    if (S.step === 2) {
+      if (t.length < 2 || t.length > 40) {
+        return say('And your <b>name</b> for the lash profile?');
+      }
+      S.lashquiz.name = t; S.step = 3;
+      return say('Thanks, ' + escapeHtml(cap(t.split(' ')[0])) + '! And the best <b>number</b> to send your lash plan to?');
+    }
+    if (S.step === 3) {
+      var digits = t.replace(/\D/g, '');
+      if (digits.length < 7) {
+        return say('Hmm, that doesn\'t look like a complete number &mdash; mind double-checking it? <i>(digits only is fine)</i>');
+      }
+      S.lashquiz.phone = t;
+      return finishLashQuiz();
+    }
+  }
+
+  function finishLashQuiz() {
+    var q = S.lashquiz;
+    saveLead({
+      name: q.name,
+      phone: q.phone,
+      topic: 'Lash quiz — qualified lead',
+      details: 'Style ' + q.style + ' · When ' + q.when,
+      source: 'lash quiz'
+    });
+    S.mode = 'idle'; S.step = 0; S.lashquiz = {};
+    return sayMany([
+      { html: '<b>&#9989; Quiz complete!</b> &#128065;<br><br>Here&rsquo;s your lash profile:' },
+      {
+        dash: [
+          ['Style', q.style],
+          ['When', q.when]
+        ]
+      },
+      {
+        html: 'I&rsquo;ll put together your <b>personalized lash plan</b> built around your style and when you need it, and send it to your number. ' +
+          'Your stylist confirms the actual look and timing with you on the call, and at the visit you get an <b>exact written quote</b> before anything starts &mdash; <b>no surprise bills</b>, ever. ' +
+          'That&rsquo;s the whole point &mdash; <b>every visitor becomes a booked lash appointment</b>, not a guest lost to the salon down the street. Anything else I can help with?',
+        chips: defaultChips()
+      }
+    ]);
+  }
+
   /* ---------- main router ---------- */
   function route(text) {
     var t = text.toLowerCase().trim();
@@ -1162,6 +1261,7 @@
     if (S.mode === 'occasionquiz') return occasionQuizStep(text);
     if (S.mode === 'treatmentquiz') return treatmentQuizStep(text);
     if (S.mode === 'makeupquiz') return makeupQuizStep(text);
+    if (S.mode === 'lashquiz') return lashQuizStep(text);
     if (S.mode === 'review' && S.step === 1) return reviewStep(text);
 
     if (has(t, 'book', 'appoint', 'schedul')) return startBooking();
@@ -1172,8 +1272,20 @@
        value 'quiz' can never be hijacked, and none of the trigger phrases
        word-start-match an existing keyword (the word-start 'buy' prefix bug
        class caught on real-estate, 2026-10-20, does not apply here). */
-    /* 60-sec makeup quiz: trigger FIRST among quiz triggers, before the
-       occasion-quiz trigger — the chip value 'makeup quiz' contains 'quiz',
+    /* 60-sec lash quiz: trigger FIRST among quiz triggers, before the
+       makeup-quiz trigger — the chip value 'lash quiz' contains 'quiz',
+       so the style quiz's word-start 'quiz' match would otherwise hijack it
+       into the style quiz (the real-estate 'buy'/'buyer' bug class,
+       2026-10-20). No service branch contains 'lash'/'lashes'/'extensions',
+       so there is no second hijacker.
+       AUDIT (verified live in the harness, not just asserted):
+       bare 'lash'/'lashes'/'extensions' trigger nothing (fallback); bare
+       'quiz' still starts the style quiz; 'makeup quiz'/'occasion quiz'/
+       'treatment quiz'/'color quiz'/'bridal quiz'/'prep quiz' still start
+       theirs. */
+    if (has(t, 'lash quiz')) return startLashQuiz();
+    /* 60-sec makeup quiz: trigger second among quiz triggers, after the
+       lash-quiz trigger (the lash trigger sits first since 2026-12-05) — the chip value 'makeup quiz' contains 'quiz',
        so the style quiz's word-start 'quiz' match would otherwise hijack it
        into the style quiz (the real-estate 'buy'/'buyer' bug class,
        2026-10-20). No service branch contains 'makeup', so there is no
