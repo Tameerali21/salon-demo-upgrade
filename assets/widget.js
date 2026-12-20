@@ -93,7 +93,7 @@
 
   /* conversation state */
   var S = {
-    mode: 'idle',          // idle | booking | afterhours | review | quiz | prepquiz | bridalquiz | colorquiz | treatmentquiz | occasionquiz | makeupquiz | lashquiz | extensionsquiz | membershipquiz
+    mode: 'idle',          // idle | booking | afterhours | review | quiz | prepquiz | bridalquiz | colorquiz | treatmentquiz | occasionquiz | makeupquiz | lashquiz | extensionsquiz | membershipquiz | eveningquiz
     step: 0,
     booking: {},
     ah: {},
@@ -107,6 +107,7 @@
     lashquiz: {},
     extensionsquiz: {},
     membershipquiz: {},
+    eveningquiz: {},
     lastTopic: null
   };
 
@@ -399,7 +400,8 @@
       { label: '&#128132; 60-sec makeup quiz', value: 'makeup quiz' },
       { label: '&#128065; 60-sec lash quiz', value: 'lash quiz' },
       { label: '&#128135; 60-sec extensions quiz', value: 'extensions quiz' },
-      { label: '&#128142; 60-sec membership quiz', value: 'membership quiz' }
+      { label: '&#128142; 60-sec membership quiz', value: 'membership quiz' },
+      { label: '&#127750; 60-sec evening quiz', value: 'evening quiz' }
     ];
   }
 
@@ -1470,6 +1472,118 @@
     ]);
   }
 
+
+  /* ---------- 60-sec evening quiz (lead-capture, fleet eleventh-quiz port 2026-12-20) ----------
+     HONESTY (hard rule): Ruby NEVER invents prices, discounts, availability,
+     slots held, or guarantees — the quiz promises a personalized evening plan,
+     the team confirms current evening options on the call, and an exact
+     written quote AT THE VISIT, never fabricated specifics.
+     ROUTER AUDIT 2026-12-20 (candidate sweep over widget.js + index.html,
+     static scan + live harness probes): 'evening' is NOT a router keyword,
+     appears in NO existing quiz Q1 chip and NO booking reason; its only
+     pre-port hits were page copy claiming the service ('Evening
+     appointments' in the Visit-us card; Mon-Fri hours till 7 PM) and
+     hoursHtml ('Evening slots book out first'), plus the greeting phrase
+     'good evening' — a phrase match that bare 'evening' cannot trigger and
+     that sits after the quiz triggers anyway. So the only earlier-branch
+     match for 'evening quiz' is the style quiz's word-start 'quiz'.
+     Rejected: highlights (router branch + booking reason 'Highlights' +
+     style-quiz service chip — overlaps color/style); first-visit/new-guest
+     (prep quiz Q1 'First time here' — duplicates prep); weekend (occasion
+     Q2 'This weekend' + Saturday closes 5 PM — overlaps occasion);
+     loyalty (router-clean but not in page copy, overlaps membership);
+     confidence/glow/makeover/transformation (router-clean but not claimed
+     on the page, vague, overlap style/makeup); gloss/toner/shampoo/product/
+     home-care (not in service grid/page copy); blonde (style Q1 'Blonde &
+     balayage' — overlaps color/style); precision (cut-branch territory,
+     overlaps style); parking/champagne (page copy but not a lead-intent
+     service). Standing rejections stand: wig/curly/kids/head-spa/facial
+     (not in service grid/page copy), gift/holiday (seasonal), party
+     (overlaps bridal/occasion), keratin/balayage/blowout/updo/consultation/
+     brow/perm/scalp/ombre/bangs/trim/nail/grooming. Evening wins: a
+     standing, high-intent after-work lead flow the page itself claims,
+     distinct from all ten existing quizzes. The trigger sits FIRST among
+     quiz triggers, before the membership-quiz trigger — the chip value
+     'evening quiz' contains 'quiz', so the style quiz's word-start 'quiz'
+     match would otherwise hijack it (the 2026-10-20 'buy' bug class).
+     Alias 'after-work quiz' (hyphenated) is router-clean: it matches
+     neither 'after hour'/'after-hour' nor any other keyword. No alias with
+     'appointment' — 'appoint' is a booking keyword checked before the
+     quiz triggers. Q1 chips (Early evening / Mid-evening / End of day /
+     Not sure yet) and Q2 chips (Early in the week / Midweek / Fridays /
+     Flexible) contain zero router keywords.
+     AUDIT (verified live in the harness, not just asserted):
+     bare 'evening'/'after work' trigger nothing (fallback); bare
+     'good evening' still reaches the greeting; bare 'quiz' still starts
+     the style quiz; 'membership quiz'/'extensions quiz'/'lash quiz'/
+     'makeup quiz'/'occasion quiz'/'treatment quiz'/'color quiz'/'bridal
+     quiz'/'prep quiz' still start theirs. */
+  var EVENING_WINDOWS = ['Early evening', 'Mid-evening', 'End of day', 'Not sure yet'];
+  var EVENING_DAYS = ['Early in the week', 'Midweek', 'Fridays', 'Flexible'];
+
+  function startEveningQuiz() {
+    S.mode = 'eveningquiz'; S.step = 0; S.eveningquiz = {};
+    return say('<b>&#127750; The 60-second evening quiz!</b><br><br>' +
+      'Two quick questions and I&rsquo;ll build your <b>evening profile</b> &mdash; then I&rsquo;ll put together a <b>personalized evening plan</b> built around when evenings suit you best. No spam, no guesswork.<br><br>' +
+      '<b>When do evenings suit you best?</b>',
+      EVENING_WINDOWS.map(function (c) { return { label: c }; }));
+  }
+
+  function eveningQuizStep(text) {
+    var t = text.trim();
+    if (S.step === 0) {
+      S.eveningquiz.window = canonChoice(t, EVENING_WINDOWS); S.step = 1;
+      return say('Got it &mdash; <b>' + escapeHtml(S.eveningquiz.window) + '</b>. &#127750;<br><br><b>Which days</b> work best for you?',
+        EVENING_DAYS.map(function (x) { return { label: x }; }));
+    }
+    if (S.step === 1) {
+      S.eveningquiz.days = canonChoice(t, EVENING_DAYS); S.step = 2;
+      return say('Noted &mdash; <b>' + escapeHtml(S.eveningquiz.days) + '</b> it is. &#127750;<br><br><b>What&rsquo;s your name</b> for the evening profile?');
+    }
+    if (S.step === 2) {
+      if (t.length < 2 || t.length > 40) {
+        return say('And your <b>name</b> for the evening profile?');
+      }
+      S.eveningquiz.name = t; S.step = 3;
+      return say('Thanks, ' + escapeHtml(cap(t.split(' ')[0])) + '! And the best <b>number</b> to send your evening plan to?');
+    }
+    if (S.step === 3) {
+      var digits = t.replace(/\D/g, '');
+      if (digits.length < 7) {
+        return say('Hmm, that doesn\'t look like a complete number &mdash; mind double-checking it? <i>(digits only is fine)</i>');
+      }
+      S.eveningquiz.phone = t;
+      return finishEveningQuiz();
+    }
+  }
+
+  function finishEveningQuiz() {
+    var q = S.eveningquiz;
+    saveLead({
+      name: q.name,
+      phone: q.phone,
+      topic: 'Evening quiz — qualified lead',
+      details: 'Window ' + q.window + ' · Days ' + q.days,
+      source: 'evening quiz'
+    });
+    S.mode = 'idle'; S.step = 0; S.eveningquiz = {};
+    return sayMany([
+      { html: '<b>&#9989; Quiz complete!</b> &#127750;<br><br>Here&rsquo;s your evening profile:' },
+      {
+        dash: [
+          ['Window', q.window],
+          ['Days', q.days]
+        ]
+      },
+      {
+        html: 'I&rsquo;ll put together your <b>personalized evening plan</b> built around your window and the days that suit you, and send it to your number. ' +
+          'The team confirms the <b>current evening options</b> with you on the call, and at the visit you get an <b>exact written quote</b> before anything starts &mdash; <b>no surprise bills</b>, ever. ' +
+          'That&rsquo;s the whole point &mdash; <b>every after-work visitor becomes a regular</b>, not a guest lost to the salon down the street. Anything else I can help with?',
+        chips: defaultChips()
+      }
+    ]);
+  }
+
   /* ---------- main router ---------- */
   function route(text) {
     var t = text.toLowerCase().trim();
@@ -1486,6 +1600,7 @@
     if (S.mode === 'lashquiz') return lashQuizStep(text);
     if (S.mode === 'extensionsquiz') return extensionsQuizStep(text);
     if (S.mode === 'membershipquiz') return membershipQuizStep(text);
+    if (S.mode === 'eveningquiz') return eveningQuizStep(text);
     if (S.mode === 'review' && S.step === 1) return reviewStep(text);
 
     if (has(t, 'book', 'appoint', 'schedul')) return startBooking();
@@ -1519,6 +1634,20 @@
        'quiz' still starts the style quiz; 'extensions quiz'/'lash quiz'/
        'makeup quiz'/'occasion quiz'/'treatment quiz'/'color quiz'/'bridal
        quiz'/'prep quiz' still start theirs. */
+    /* 60-sec evening quiz: trigger FIRST among quiz triggers, before the
+       membership-quiz trigger — the chip value 'evening quiz' contains
+       'quiz', so the style quiz's word-start 'quiz' match would otherwise
+       hijack it. 'evening' is no router keyword (only the later greeting
+       phrase 'good evening', which bare 'evening' cannot trigger), so
+       there is no second hijacker. Alias 'after-work quiz' likewise
+       matches no earlier keyword.
+       AUDIT (verified live in the harness, not just asserted):
+       bare 'evening'/'after work' trigger nothing (fallback); bare
+       'good evening' still reaches the greeting; bare 'quiz' still starts
+       the style quiz; 'membership quiz'/'extensions quiz'/'lash quiz'/
+       'makeup quiz'/'occasion quiz'/'treatment quiz'/'color quiz'/'bridal
+       quiz'/'prep quiz' still start theirs. */
+    if (has(t, 'evening quiz', 'after-work quiz')) return startEveningQuiz();
     if (has(t, 'membership quiz')) return startMembershipQuiz();
     if (has(t, 'extensions quiz')) return startExtensionsQuiz();
     /* 60-sec lash quiz: trigger second among quiz triggers, after the
