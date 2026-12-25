@@ -401,7 +401,8 @@
       { label: '&#128065; 60-sec lash quiz', value: 'lash quiz' },
       { label: '&#128135; 60-sec extensions quiz', value: 'extensions quiz' },
       { label: '&#128142; 60-sec membership quiz', value: 'membership quiz' },
-      { label: '&#127750; 60-sec evening quiz', value: 'evening quiz' }
+      { label: '&#127750; 60-sec evening quiz', value: 'evening quiz' },
+      { label: '&#127749; 60-sec morning quiz', value: 'morning quiz' }
     ];
   }
 
@@ -1584,6 +1585,125 @@
     ]);
   }
 
+  /* ---------- 60-sec morning quiz (lead-capture, fleet twelfth-quiz port 2026-12-25) ----------
+     HONESTY (hard rule): Ruby NEVER invents prices, discounts, availability,
+     slots held, or guarantees — the quiz promises a personalized morning plan,
+     the team confirms current morning options on the call, and an exact
+     written quote AT THE VISIT, never fabricated specifics.
+     ROUTER AUDIT 2026-12-25 (candidate sweep over widget.js + index.html,
+     static scan + live harness probes): the page itself claims mornings
+     (Mon–Sat doors open 9 AM; "a midnight balayage question becomes a
+     morning appointment" in How-it-works; the booking flow asks "Morning
+     or afternoon"); 'morning' is NOT a router keyword, appears in NO
+     existing quiz Q1/Q2 chip and NO booking reason; its only other
+     pre-port hits are the after-hours "morning team" copy, keratinHtml's
+     "five-minute mornings", and the greeting phrase 'good morning' — a
+     phrase match that bare 'morning' cannot trigger and that sits after
+     the quiz triggers anyway. So the only earlier-branch match for
+     'morning quiz' is the style quiz's word-start 'quiz'. Distinct from
+     the evening quiz (before-work/first-thing segment vs after-work) and
+     from after-hours capture (midnight lead rescue, not morning planning).
+     Rejected: schedule ('schedul' is a booking keyword checked BEFORE the
+     quiz triggers — 'schedule quiz' would be hijacked into booking);
+     afternoon (only the booking time question claims it, weaker page
+     support than morning, same time-planning family); golden-hour/calm/
+     studio (hero vibe copy, not a lead-intent flow; 'golden-hour' also
+     contains the hours-branch keyword 'hour'); lunch/midday/weekday/
+     preference/vibe (not in page copy); saturday/weekend (occasion Q2
+     'This weekend' — overlaps occasion); quote/pricing (pricing branch +
+     style service interest); reminder (booking step, duplicates booking);
+     wash/chair (narrow, cut-branch territory); routine/maintenance/
+     refresh/regular/shade (membership/color chips — overlap); trial
+     (bridal/prep); emergency/midnight (after-hours flow). Standing
+     rejections stand: highlights, first-visit/new-guest, loyalty,
+     confidence/glow/makeover/transformation, gloss/toner/shampoo/product/
+     home-care, blonde, precision, parking/champagne, wig/curly/kids/
+     head-spa/facial, gift/holiday, party, keratin/balayage/blowout/updo/
+     consultation/brow/perm/scalp/ombre/bangs/trim/nail/grooming, evening/
+     membership/extensions/lash/makeup/occasion/prep/bridal/color/
+     treatment/style (existing quizzes). Morning wins: a standing,
+     high-intent before-work lead flow the page itself claims, distinct
+     from all eleven existing quizzes. The trigger sits FIRST among quiz
+     triggers, before the evening-quiz trigger — the chip value
+     'morning quiz' contains 'quiz', so the style quiz's word-start 'quiz'
+     match would otherwise hijack it (the 2026-10-20 'buy' bug class).
+     Alias 'before-work quiz' (hyphenated, counterpart to evening's
+     'after-work quiz') is router-clean: it matches no other keyword.
+     Q1 chips (First thing / Mid-morning / Late morning / Not sure yet)
+     and Q2 chips (Weekday mornings / Saturday mornings / Either works /
+     Not sure yet) contain zero router keywords.
+     AUDIT (verified live in the harness, not just asserted):
+     bare 'morning'/'before work' trigger nothing (fallback); bare
+     'good morning' still reaches the greeting; bare 'quiz' still starts
+     the style quiz; 'evening quiz'/'membership quiz'/'extensions quiz'/
+     'lash quiz'/'makeup quiz'/'occasion quiz'/'treatment quiz'/'color
+     quiz'/'bridal quiz'/'prep quiz' still start theirs. */
+  var MORNING_WINDOWS = ['First thing', 'Mid-morning', 'Late morning', 'Not sure yet'];
+  var MORNING_DAYS = ['Weekday mornings', 'Saturday mornings', 'Either works', 'Not sure yet'];
+
+  function startMorningQuiz() {
+    S.mode = 'morningquiz'; S.step = 0; S.morningquiz = {};
+    return say('<b>&#127749; The 60-second morning quiz!</b><br><br>' +
+      'Two quick questions and I&rsquo;ll build your <b>morning profile</b> &mdash; then I&rsquo;ll put together a <b>personalized morning plan</b> built around when mornings suit you best. No spam, no guesswork.<br><br>' +
+      '<b>When do mornings suit you best?</b>',
+      MORNING_WINDOWS.map(function (c) { return { label: c }; }));
+  }
+
+  function morningQuizStep(text) {
+    var t = text.trim();
+    if (S.step === 0) {
+      S.morningquiz.window = canonChoice(t, MORNING_WINDOWS); S.step = 1;
+      return say('Got it &mdash; <b>' + escapeHtml(S.morningquiz.window) + '</b>. &#127749;<br><br><b>Which days</b> work best for you?',
+        MORNING_DAYS.map(function (x) { return { label: x }; }));
+    }
+    if (S.step === 1) {
+      S.morningquiz.days = canonChoice(t, MORNING_DAYS); S.step = 2;
+      return say('Noted &mdash; <b>' + escapeHtml(S.morningquiz.days) + '</b> it is. &#127749;<br><br><b>What&rsquo;s your name</b> for the morning profile?');
+    }
+    if (S.step === 2) {
+      if (t.length < 2 || t.length > 40) {
+        return say('And your <b>name</b> for the morning profile?');
+      }
+      S.morningquiz.name = t; S.step = 3;
+      return say('Thanks, ' + escapeHtml(cap(t.split(' ')[0])) + '! And the best <b>number</b> to send your morning plan to?');
+    }
+    if (S.step === 3) {
+      var digits = t.replace(/\D/g, '');
+      if (digits.length < 7) {
+        return say('Hmm, that doesn\'t look like a complete number &mdash; mind double-checking it? <i>(digits only is fine)</i>');
+      }
+      S.morningquiz.phone = t;
+      return finishMorningQuiz();
+    }
+  }
+
+  function finishMorningQuiz() {
+    var q = S.morningquiz;
+    saveLead({
+      name: q.name,
+      phone: q.phone,
+      topic: 'Morning quiz — qualified lead',
+      details: 'Window ' + q.window + ' · Days ' + q.days,
+      source: 'morning quiz'
+    });
+    S.mode = 'idle'; S.step = 0; S.morningquiz = {};
+    return sayMany([
+      { html: '<b>&#9989; Quiz complete!</b> &#127749;<br><br>Here&rsquo;s your morning profile:' },
+      {
+        dash: [
+          ['Window', q.window],
+          ['Days', q.days]
+        ]
+      },
+      {
+        html: 'I&rsquo;ll put together your <b>personalized morning plan</b> built around your window and the days that suit you, and send it to your number. ' +
+          'The team confirms the <b>current morning options</b> with you on the call, and at the visit you get an <b>exact written quote</b> before anything starts &mdash; <b>no surprise bills</b>, ever. ' +
+          'That&rsquo;s the whole point &mdash; <b>every morning visitor becomes a regular</b>, not a guest lost to the salon down the street. Anything else I can help with?',
+        chips: defaultChips()
+      }
+    ]);
+  }
+
   /* ---------- main router ---------- */
   function route(text) {
     var t = text.toLowerCase().trim();
@@ -1601,6 +1721,7 @@
     if (S.mode === 'extensionsquiz') return extensionsQuizStep(text);
     if (S.mode === 'membershipquiz') return membershipQuizStep(text);
     if (S.mode === 'eveningquiz') return eveningQuizStep(text);
+    if (S.mode === 'morningquiz') return morningQuizStep(text);
     if (S.mode === 'review' && S.step === 1) return reviewStep(text);
 
     if (has(t, 'book', 'appoint', 'schedul')) return startBooking();
@@ -1647,6 +1768,20 @@
        the style quiz; 'membership quiz'/'extensions quiz'/'lash quiz'/
        'makeup quiz'/'occasion quiz'/'treatment quiz'/'color quiz'/'bridal
        quiz'/'prep quiz' still start theirs. */
+    /* 60-sec morning quiz: trigger FIRST among quiz triggers, before the
+       evening-quiz trigger — the chip value 'morning quiz' contains
+       'quiz', so the style quiz's word-start 'quiz' match would otherwise
+       hijack it. 'morning' is no router keyword (only the later greeting
+       phrase 'good morning', which bare 'morning' cannot trigger), so
+       there is no second hijacker. Alias 'before-work quiz' likewise
+       matches no earlier keyword.
+       AUDIT (verified live in the harness, not just asserted):
+       bare 'morning'/'before work' trigger nothing (fallback); bare
+       'good morning' still reaches the greeting; bare 'quiz' still starts
+       the style quiz; 'evening quiz'/'membership quiz'/'extensions quiz'/
+       'lash quiz'/'makeup quiz'/'occasion quiz'/'treatment quiz'/'color
+       quiz'/'bridal quiz'/'prep quiz' still start theirs. */
+    if (has(t, 'morning quiz', 'before-work quiz')) return startMorningQuiz();
     if (has(t, 'evening quiz', 'after-work quiz')) return startEveningQuiz();
     if (has(t, 'membership quiz')) return startMembershipQuiz();
     if (has(t, 'extensions quiz')) return startExtensionsQuiz();
