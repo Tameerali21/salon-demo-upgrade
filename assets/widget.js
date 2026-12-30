@@ -402,7 +402,8 @@
       { label: '&#128135; 60-sec extensions quiz', value: 'extensions quiz' },
       { label: '&#128142; 60-sec membership quiz', value: 'membership quiz' },
       { label: '&#127750; 60-sec evening quiz', value: 'evening quiz' },
-      { label: '&#127749; 60-sec morning quiz', value: 'morning quiz' }
+      { label: '&#127749; 60-sec morning quiz', value: 'morning quiz' },
+      { label: '&#127744; 60-sec texture quiz', value: 'texture quiz' }
     ];
   }
 
@@ -1585,6 +1586,108 @@
     ]);
   }
 
+  /* ---------- 60-sec texture quiz (lead-capture, fleet thirteenth-quiz port 2026-12-30) ----------
+     HONESTY (hard rule): Ruby NEVER invents prices, discounts, availability,
+     slots held, guarantees, or unclaimed services — the quiz promises a
+     personalized texture plan, the team confirms current texture options on
+     the call, and an exact written quote AT THE VISIT, never fabricated
+     specifics. Texture is a pure preference (how the visitor's hair sits
+     today + the finish they love), so it invents no service, product, or
+     policy the page does not claim.
+     ROUTER AUDIT 2026-12-30 (candidate sweep over widget.js + index.html,
+     static scan + live harness probes): 'texture' has ZERO pre-port hits in
+     widget.js and index.html, is NOT a router keyword, appears in NO
+     existing quiz Q1/Q2 chip and NO booking reason. Rejected: frizz
+     (treatment-quiz Q1 chip 'Smooth frizz' overlap + keratin service-branch
+     keyword); scalp (treatment chips 'Healthy scalp' / 'Scalp treatment'
+     overlap, standing rejection); volume (lash Q1 chips 'Volume' / 'Mega
+     volume' overlap); length (extensions Q2 chips 'Longer length' /
+     'Length + fullness' overlap); shine (only review-flow copy, vague,
+     gloss/glow family standing rejection); curl (curly standing rejection,
+     overlaps the texture preference itself); brow/nail/facial (not in the
+     service grid or page copy, standing rejections). Texture wins: a
+     standing, high-intent preference lead flow distinct from all twelve
+     existing quizzes. The trigger sits FIRST among quiz triggers, before
+     the morning-quiz trigger — the chip value 'texture quiz' contains
+     'quiz', so the style quiz's word-start 'quiz' match would otherwise
+     hijack it (the 2026-10-20 'buy' bug class). Alias 'hair texture quiz'
+     is router-clean: it matches no other keyword. Q1 chips (Mostly
+     straight / Soft waves / Defined curls / Tight coils) and Q2 chips
+     (Silky smooth / Bouncy waves / Natural movement / Still deciding)
+     contain zero router keywords and are grep-clean pre-port.
+     AUDIT (verified live in the harness, not just asserted):
+     bare 'texture'/'hair texture' trigger nothing (fallback); bare 'frizz'
+     still reaches the keratin service branch; bare 'volume'/'scalp'/
+     'length'/'shine' trigger nothing (fallback); bare 'quiz' still starts
+     the style quiz; 'morning quiz'/'evening quiz'/'membership quiz'/
+     'extensions quiz'/'lash quiz'/'makeup quiz'/'occasion quiz'/'treatment
+     quiz'/'color quiz'/'bridal quiz'/'prep quiz' still start theirs. */
+  var TEXTURE_TYPES = ['Mostly straight', 'Soft waves', 'Defined curls', 'Tight coils'];
+  var TEXTURE_FINISHES = ['Silky smooth', 'Bouncy waves', 'Natural movement', 'Still deciding'];
+
+  function startTextureQuiz() {
+    S.mode = 'texturequiz'; S.step = 0; S.texturequiz = {};
+    return say('<b>&#127744; The 60-second texture quiz!</b><br><br>' +
+      'Two quick questions and I&rsquo;ll build your <b>texture profile</b> &mdash; then I&rsquo;ll put together a <b>personalized texture plan</b> built around how your hair sits today and the finish you love. No spam, no guesswork.<br><br>' +
+      '<b>How would you describe your hair texture today?</b>',
+      TEXTURE_TYPES.map(function (c) { return { label: c }; }));
+  }
+
+  function textureQuizStep(text) {
+    var t = text.trim();
+    if (S.step === 0) {
+      S.texturequiz.texture = canonChoice(t, TEXTURE_TYPES); S.step = 1;
+      return say('Got it &mdash; <b>' + escapeHtml(S.texturequiz.texture) + '</b>. &#127744;<br><br><b>Which finish</b> do you love most?',
+        TEXTURE_FINISHES.map(function (x) { return { label: x }; }));
+    }
+    if (S.step === 1) {
+      S.texturequiz.finish = canonChoice(t, TEXTURE_FINISHES); S.step = 2;
+      return say('Noted &mdash; <b>' + escapeHtml(S.texturequiz.finish) + '</b> it is. &#127744;<br><br><b>What&rsquo;s your name</b> for the texture profile?');
+    }
+    if (S.step === 2) {
+      if (t.length < 2 || t.length > 40) {
+        return say('And your <b>name</b> for the texture profile?');
+      }
+      S.texturequiz.name = t; S.step = 3;
+      return say('Thanks, ' + escapeHtml(cap(t.split(' ')[0])) + '! And the best <b>number</b> to send your texture plan to?');
+    }
+    if (S.step === 3) {
+      var digits = t.replace(/\D/g, '');
+      if (digits.length < 7) {
+        return say('Hmm, that doesn\'t look like a complete number &mdash; mind double-checking it? <i>(digits only is fine)</i>');
+      }
+      S.texturequiz.phone = t;
+      return finishTextureQuiz();
+    }
+  }
+
+  function finishTextureQuiz() {
+    var q = S.texturequiz;
+    saveLead({
+      name: q.name,
+      phone: q.phone,
+      topic: 'Texture quiz — qualified lead',
+      details: 'Texture ' + q.texture + ' · Finish ' + q.finish,
+      source: 'texture quiz'
+    });
+    S.mode = 'idle'; S.step = 0; S.texturequiz = {};
+    return sayMany([
+      { html: '<b>&#9989; Quiz complete!</b> &#127744;<br><br>Here&rsquo;s your texture profile:' },
+      {
+        dash: [
+          ['Texture', q.texture],
+          ['Finish', q.finish]
+        ]
+      },
+      {
+        html: 'I&rsquo;ll put together your <b>personalized texture plan</b> built around your texture and the finish you love, and send it to your number. ' +
+          'The team confirms the <b>current texture options</b> with you on the call, and at the visit you get an <b>exact written quote</b> before anything starts &mdash; <b>no surprise bills</b>, ever. ' +
+          'That&rsquo;s the whole point &mdash; <b>a cut and finish planned around your texture</b>, not against it. Anything else I can help with?',
+        chips: defaultChips()
+      }
+    ]);
+  }
+
   /* ---------- 60-sec morning quiz (lead-capture, fleet twelfth-quiz port 2026-12-25) ----------
      HONESTY (hard rule): Ruby NEVER invents prices, discounts, availability,
      slots held, or guarantees — the quiz promises a personalized morning plan,
@@ -1722,6 +1825,7 @@
     if (S.mode === 'membershipquiz') return membershipQuizStep(text);
     if (S.mode === 'eveningquiz') return eveningQuizStep(text);
     if (S.mode === 'morningquiz') return morningQuizStep(text);
+    if (S.mode === 'texturequiz') return textureQuizStep(text);
     if (S.mode === 'review' && S.step === 1) return reviewStep(text);
 
     if (has(t, 'book', 'appoint', 'schedul')) return startBooking();
@@ -1781,6 +1885,20 @@
        the style quiz; 'evening quiz'/'membership quiz'/'extensions quiz'/
        'lash quiz'/'makeup quiz'/'occasion quiz'/'treatment quiz'/'color
        quiz'/'bridal quiz'/'prep quiz' still start theirs. */
+    /* 60-sec texture quiz: trigger FIRST among quiz triggers, before the
+       morning-quiz trigger — the chip value 'texture quiz' contains 'quiz',
+       so the style quiz's word-start 'quiz' match would otherwise hijack it
+       (the real-estate 'buy'/'buyer' bug class, 2026-10-20). 'texture' is
+       no router keyword, so there is no second hijacker. Alias 'hair
+       texture quiz' likewise matches no earlier keyword.
+       AUDIT (verified live in the harness, not just asserted):
+       bare 'texture'/'hair texture' trigger nothing (fallback); bare
+       'frizz' still reaches the keratin branch; bare 'quiz' still starts
+       the style quiz; 'morning quiz'/'evening quiz'/'membership quiz'/
+       'extensions quiz'/'lash quiz'/'makeup quiz'/'occasion quiz'/
+       'treatment quiz'/'color quiz'/'bridal quiz'/'prep quiz' still start
+       theirs. */
+    if (has(t, 'texture quiz', 'hair texture quiz')) return startTextureQuiz();
     if (has(t, 'morning quiz', 'before-work quiz')) return startMorningQuiz();
     if (has(t, 'evening quiz', 'after-work quiz')) return startEveningQuiz();
     if (has(t, 'membership quiz')) return startMembershipQuiz();
